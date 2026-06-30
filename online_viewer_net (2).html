@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Avionics Concept Simulator</title>
+    <style>
+        /* ==========================================
+           CSS STYLES & LAYOUT
+           ========================================== */
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body, html { 
+            width: 100%; height: 100%; overflow: hidden; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #000; color: #fff; 
+        }
+
+        /* GFC 700 STYLE TOP HOTBAR (HARDWARE AESTHETIC) */
+        #top-bar {
+            width: 100%; height: 60px; background: linear-gradient(180deg, #2a2a2a, #111);
+            display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 3px solid #000; z-index: 100; position: relative;
+            padding: 0 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.8);
+        }
+
+        .gfc-panel {
+            display: flex; align-items: center; gap: 12px;
+            background: #151515; padding: 8px 20px; border-radius: 8px;
+            border: 2px solid #0a0a0a; border-top: 2px solid #333;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.8);
+        }
+
+        .gfc-label {
+            font-size: 15px; font-weight: 800; color: #888; margin-right: 15px;
+            letter-spacing: 2px; font-family: 'Segoe UI', sans-serif;
+            text-shadow: 0 -1px 0 #000;
+        }
+
+        /* Physical Button Styling */
+        .gfc-btn {
+            position: relative; width: 70px; height: 38px;
+            background: linear-gradient(180deg, #444, #222);
+            border: 1px solid #000; border-top: 1px solid #666; border-bottom: 2px solid #000;
+            border-radius: 4px; color: #ddd; font-weight: bold; font-size: 13px;
+            font-family: sans-serif; cursor: pointer; text-transform: uppercase;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.6); transition: all 0.1s;
+            display: flex; justify-content: center; align-items: flex-end; padding-bottom: 6px;
+        }
+
+        .gfc-btn:active {
+            transform: translateY(2px); box-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            border-top: 1px solid #333; background: linear-gradient(180deg, #222, #111);
+        }
+
+        /* The LED Status Light */
+        .gfc-btn::before {
+            content: ''; position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+            width: 16px; height: 4px; background: #111; border-radius: 2px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.1);
+            transition: 0.2s;
+        }
+
+        /* Active LED States */
+        .gfc-btn.active { color: #fff; }
+        .gfc-btn.active::before {
+            background: #00ff00;
+            box-shadow: 0 0 10px #00ff00, inset 0 0 3px #fff;
+        }
+
+        /* Special LVL Button Styling */
+        .gfc-btn.lvl-btn { background: linear-gradient(180deg, #0055a4, #002244); border-top: 1px solid #0077cc; }
+        .gfc-btn.lvl-btn:active { background: linear-gradient(180deg, #002244, #001122); }
+        .gfc-btn.lvl-btn.active::before {
+            background: #00ffff;
+            box-shadow: 0 0 12px #00ffff, inset 0 0 3px #fff;
+        }
+
+        /* System Panel (Right Side) */
+        .sys-panel { display: flex; align-items: center; gap: 10px; }
+        .btn {
+            padding: 8px 16px; color: white; border-radius: 4px; font-weight: bold;
+            cursor: pointer; border: 1px solid #000; border-top: 1px solid #555;
+            background: linear-gradient(180deg, #333, #1a1a1a);
+            font-family: inherit; font-size: 12px; transition: 0.1s; text-transform: uppercase;
+        }
+        .btn:active { transform: translateY(2px); background: #111; border-top: 1px solid #222; }
+        .btn.help-btn { background: linear-gradient(180deg, #cc8800, #885500); border-top: 1px solid #ffaa00; }
+        .btn.reset-btn { background: linear-gradient(180deg, #aa0000, #660000); border-top: 1px solid #ff3333; }
+
+        /* MAIN LAYOUT */
+        #app-container { 
+            display: flex; flex-direction: column; 
+            width: 100vw; height: calc(100vh - 60px); 
+        }
+        
+        #top-panel { 
+            flex: 1; position: relative; background-color: #87CEEB; 
+            border-bottom: 4px solid #222; overflow: hidden; width: 100%;
+        }
+        #top-panel canvas { display: block; width: 100%; height: 100%; }
+
+        #bottom-panel { 
+            flex: 0 0 auto; display: flex; flex-direction: row; 
+            align-items: center; justify-content: center; gap: 3%; 
+            background-color: #111; padding: 15px 2%; box-sizing: border-box;
+            background-image: linear-gradient(180deg, #1f1f1f 0%, #050505 100%);
+            width: 100%;
+        }
+
+        /* PORTRAIT AVIONICS SCREENS */
+        .avionics-screen {
+            width: 24vw; 
+            height: auto;
+            max-height: 36vh; 
+            aspect-ratio: 3 / 4; 
+            flex-shrink: 0;
+            background-color: #050505; border-radius: 6px; 
+            box-shadow: 0 8px 25px rgba(0,0,0,1); border: 8px solid #2a2a2a;
+        }
+
+        /* CENTER FLIGHT CONTROLS */
+        #center-controls {
+            width: 20vw;
+            height: 36vh; 
+            display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+            background: #151515; border-radius: 8px; border: 2px solid #333;
+            padding: 10px; box-sizing: border-box; box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .controls-label {
+            font-size: 10px; color: #666; letter-spacing: 2px; font-weight: bold;
+            margin-bottom: 5px; font-family: monospace;
+        }
+
+        #yoke-container {
+            width: 100%; height: 50%; position: relative;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #yoke-shaft {
+            position: absolute; width: 30px; height: 80px;
+            background: linear-gradient(90deg, #111, #333, #111);
+            bottom: 0; border-radius: 5px; z-index: 1;
+        }
+
+        #yoke {
+            width: 160px; height: 70px;
+            border: 14px solid #222; border-bottom: 10px solid #222;
+            border-radius: 40px 40px 15px 15px;
+            position: relative; z-index: 2; cursor: grab;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.8), inset 0 5px 10px rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.2);
+        }
+        #yoke:active { cursor: grabbing; }
+
+        .yoke-grip {
+            width: 24px; height: 110%; background: #111;
+            border-radius: 12px; margin: -5px;
+            box-shadow: inset -2px 0 5px rgba(255,255,255,0.2);
+        }
+
+        .yoke-center-logo {
+            width: 30px; height: 30px; background: #111; border-radius: 50%;
+            border: 2px solid #444;
+        }
+
+        #lower-controls {
+            width: 100%; height: 40%; display: flex;
+            justify-content: space-evenly; align-items: flex-end;
+            padding-bottom: 5px;
+        }
+
+        #throttle-container {
+            width: 50px; height: 100%; background: #0a0a0a;
+            border-radius: 10px; border: 2px solid #222;
+            position: relative; display: flex; justify-content: center;
+        }
+
+        #throttle-track {
+            width: 8px; height: 70%; background: #000;
+            margin-top: 15%; border-radius: 4px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,1);
+        }
+
+        #throttle-lever {
+            width: 60px; height: 25px; position: absolute;
+            left: -5px; cursor: grab; z-index: 3; top: 40%;
+        }
+        #throttle-lever:active { cursor: grabbing; }
+
+        .throttle-grip {
+            width: 100%; height: 100%; background: linear-gradient(180deg, #eee, #aaa);
+            border-radius: 5px; border: 1px solid #fff;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.8);
+        }
+
+        .throttle-label, .pedals-label {
+            position: absolute; bottom: -18px; font-size: 9px; color: #888; font-weight: bold;
+        }
+
+        #pedals-container {
+            width: 140px; height: 80%; background: #111;
+            border-radius: 10px; border: 2px inset #222;
+            display: flex; justify-content: space-around; align-items: center;
+            cursor: grab; position: relative;
+        }
+        #pedals-container:active { cursor: grabbing; }
+
+        .pedal {
+            width: 45px; height: 65px; background: linear-gradient(180deg, #333, #1a1a1a);
+            border: 2px solid #444; border-radius: 5px;
+            display: flex; flex-direction: column; justify-content: space-evenly; align-items: center;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.8);
+        }
+
+        .pedal-lines {
+            width: 80%; height: 2px; background: #555; box-shadow: 0 10px 0 #555, 0 20px 0 #555, 0 -10px 0 #555;
+        }
+
+        /* ==========================================
+           OVERLAYS & MENUS
+           ========================================== */
+        
+        /* Standalone Audio Warning */
+        #audio-warning {
+            position: fixed; top: 80px; left: 20px; z-index: 10;
+            color: #ffaa00; font-weight: bold; border: 2px dashed #ffaa00; 
+            padding: 10px 15px; border-radius: 6px; text-align: center; cursor: pointer; 
+            background: rgba(10, 10, 10, 0.85); transition: 0.2s;
+            font-family: monospace; font-size: 13px; backdrop-filter: blur(4px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        #audio-warning:hover { background: rgba(255, 170, 0, 0.2); transform: scale(1.02); }
+
+        /* Upgraded Landing Debrief Overlay */
+        #landing-overlay {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(15, 18, 22, 0.95); padding: 30px 35px; border-radius: 12px;
+            text-align: left; border: 1px solid #3a4048; z-index: 20; display: none;
+            box-shadow: 0 25px 80px rgba(0,0,0,0.9), inset 0 0 20px rgba(255,255,255,0.02); 
+            min-width: 400px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        }
+        .ld-header { 
+            font-size: 14px; letter-spacing: 3px; color: #7fa6c7; text-align: center; 
+            border-bottom: 1px solid #2a3038; padding-bottom: 12px; margin-bottom: 20px; 
+            font-weight: 700; font-family: monospace;
+        }
+        .score-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; align-items: center; }
+        .score-row span:first-child { color: #9ba3af; font-weight: 500; }
+        .score-row span:last-child { 
+            color: #ffffff; font-weight: 700; font-family: monospace; font-size: 15px; 
+            background: rgba(0,0,0,0.4); padding: 5px 10px; border-radius: 4px; border: 1px solid #2a3038; 
+        }
+        .ld-rating-row { 
+            display: flex; justify-content: space-between; align-items: center; 
+            margin-top: 20px; padding-top: 15px; border-top: 1px solid #2a3038; 
+        }
+        .ld-rating-row span:first-child { font-size: 12px; letter-spacing: 2px; color: #7fa6c7; font-weight: bold; }
+        .ld-rating-row span:last-child { font-size: 26px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 0 15px currentColor; }
+        .ld-rating-sub { font-size: 12px; color: #888; text-align: right; margin-top: 6px; font-style: italic; }
+        
+        .ld-btn-container { margin-top: 25px; display: flex; justify-content: center; }
+        .ld-btn {
+            background: #2a3038; color: #fff; border: 1px solid #4a5058; padding: 10px 24px;
+            border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s;
+            font-family: inherit; font-size: 13px; letter-spacing: 1px; text-transform: uppercase;
+        }
+        .ld-btn:hover { background: #3a4048; border-color: #5a6068; box-shadow: 0 0 10px rgba(255,255,255,0.1); }
+
+        .overlay-screen {
+            position: fixed; inset: 0; z-index: 200;
+            background: rgba(10, 5, 5, 0.6); 
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: none; 
+            color: #fff; overflow-y: auto; box-sizing: border-box;
+        }
+
+        #screen-menu { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            grid-template-rows: 1fr 1fr; 
+            padding: 60px 80px; 
+            width: 100%; height: 100%;
+        }
+
+        .menu-top-left { grid-column: 1; grid-row: 1; align-self: start; justify-self: start; max-width: 600px; }
+        .menu-eyebrow { font-family: monospace; letter-spacing: 3px; font-size: 14px; color: #ffcc00; margin-bottom: 14px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+        .menu-title { font-size: 52px; font-weight: 800; margin-bottom: 16px; line-height: 1.1; text-shadow: 0 4px 20px rgba(0,0,0,0.8); }
+        .menu-sub { font-size: 16px; color: #ddd; line-height: 1.6; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+
+        .menu-bottom-left { grid-column: 1; grid-row: 2; align-self: end; justify-self: start; }
+        .menu-actions { display: flex; flex-direction: column; gap: 14px; width: 280px; }
+        .menu-btn {
+            font-family: inherit; font-size: 15px; font-weight: bold; letter-spacing: 1px;
+            padding: 16px; border-radius: 8px; cursor: pointer; border: 1px solid #444;
+            background: rgba(29, 31, 34, 0.8); color: #fff; transition: 0.15s;
+            backdrop-filter: blur(4px);
+        }
+        .menu-btn:hover { background: rgba(38, 41, 45, 0.9); transform: translateX(5px); }
+        
+        .menu-btn.primary { background: rgba(139, 0, 0, 0.8); border-color: #ff3333; color: #ffffff; animation: pulse-glow 2.4s ease-in-out infinite; }
+        .menu-btn.primary:hover { background: rgba(180, 0, 0, 0.9); }
+        @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 rgba(255,50,50,0); } 50% { box-shadow: 0 0 16px rgba(255,50,50,0.4); } }
+
+        .menu-top-right { grid-column: 2; grid-row: 1; align-self: start; justify-self: end; }
+        .school-logo { width: 200px; height: auto; max-height: 200px; object-fit: contain; filter: drop-shadow(0 4px 15px rgba(0,0,0,0.8)); }
+
+        .menu-bottom-right { grid-column: 2; grid-row: 2; align-self: end; justify-self: end; text-align: right; }
+        .team-title { font-family: monospace; letter-spacing: 2px; font-size: 12px; color: #ffcc00; margin-bottom: 12px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+        .team-list { list-style: none; padding: 0; margin: 0; }
+        .team-list li { font-size: 16px; color: #ccc; margin-bottom: 8px; font-weight: 500; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+
+        #screen-docs { flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; }
+        .docs-container { background: #111; border: 1px solid #333; border-radius: 12px; width: 100%; max-width: 920px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.8); }
+        .docs-header { width: 100%; height: 50px; background: #1a1a1a; border-bottom: 2px solid #333; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; box-sizing: border-box; }
+        .docs-title { font-family: monospace; font-weight: bold; letter-spacing: 1px; color: #bbb; font-size: 14px; }
+        .docs-header-actions { display: flex; gap: 10px; }
+        .docs-tabs { display: flex; gap: 8px; padding: 16px 24px 0; flex-shrink: 0; border-bottom: 1px solid #222; background: #111; }
+        .docs-tab { font-family: inherit; font-size: 13px; font-weight: bold; padding: 10px 18px; border: 1px solid #333; border-bottom: none; border-radius: 6px 6px 0 0; background: #161616; color: #999; cursor: pointer; }
+        .docs-tab.active { color: #ffcc00; border-color: #ffcc00; background-color: #2a0000; }
+        .docs-body { flex: 1; overflow-y: auto; padding: 32px 24px 60px; width: 100%; box-sizing: border-box; background: #111; }
+        .docs-pane { display: none; }
+        .docs-pane.active { display: block; }
+        .docs-pane h2 { font-size: 18px; margin-bottom: 10px; color: #fff; }
+        .docs-pane h3 { font-size: 14px; margin: 22px 0 8px; color: #ffcc00; }
+        .docs-pane p, .docs-pane li { font-size: 13.5px; line-height: 1.7; color: #ccc; }
+        .docs-pane ul { margin-left: 20px; margin-bottom: 12px; }
+        .docs-pane code { background: #1a1a1a; border: 1px solid #2c2c2c; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; color: #ffaa00; }
+
+        /* ==========================================
+           DOCUMENTATION: GLOSSARY & DIAGRAMS
+           ========================================== */
+        .glossary-grid {
+            display: grid; grid-template-columns: 120px 1fr; gap: 15px 20px; 
+            margin-top: 20px; align-items: baseline;
+        }
+        .glossary-term {
+            color: #ffcc00; font-weight: bold; font-family: monospace; 
+            font-size: 15px; text-align: right; border-right: 2px solid #333; padding-right: 15px;
+        }
+        .glossary-def { color: #ccc; font-size: 13.5px; line-height: 1.6; }
+        .glossary-def strong { color: #fff; }
+
+        .diagram-container {
+            display: flex; gap: 30px; margin-top: 20px; flex-wrap: wrap; justify-content: center;
+        }
+        .diagram-card {
+            background: #151515; border: 2px solid #333; border-radius: 8px;
+            width: 100%; max-width: 400px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .diagram-title {
+            text-align: center; color: #ffcc00; font-family: monospace; 
+            font-size: 16px; font-weight: bold; margin-bottom: 15px; letter-spacing: 1px;
+        }
+        
+        /* CSS Wireframe of the Screens */
+        .screen-wireframe {
+            width: 100%; aspect-ratio: 3/4; background: #050505; border: 4px solid #222;
+            border-radius: 6px; position: relative; overflow: hidden; margin-bottom: 20px;
+        }
+        .wf-box { position: absolute; border: 1px dashed #555; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; color: #888; font-family: monospace; font-size: 11px; text-align: center; padding: 4px; }
+        
+        /* PFD Wireframe Parts */
+        .wf-fma { top: 2%; left: 10%; width: 80%; height: 8%; border-color: #0f0; color: #0f0; }
+        .wf-spd { top: 15%; left: 2%; width: 18%; height: 55%; }
+        .wf-alt { top: 15%; right: 2%; width: 18%; height: 55%; }
+        .wf-att { top: 25%; left: 25%; width: 50%; height: 35%; border-color: #ffcc00; color: #ffcc00; border-style: solid; }
+        .wf-hsi { bottom: 2%; left: 15%; width: 70%; height: 25%; border-radius: 50% 50% 0 0; }
+        
+        /* ND Wireframe Parts */
+        .wf-wind { top: 2%; left: 2%; width: 30%; height: 12%; border-color: #0ff; color: #0ff; }
+        .wf-tas { top: 2%; right: 2%; width: 25%; height: 12%; border-color: #0f0; color: #0f0; }
+        .wf-map { top: 20%; left: 10%; width: 80%; height: 75%; border-radius: 50% 50% 0 0; border-color: #fff; color: #fff; }
+
+        .diagram-legend li {
+            font-size: 13px; color: #ccc; margin-bottom: 10px; line-height: 1.5;
+        }
+        .diagram-legend strong { color: #fff; font-family: monospace; }
+
+        /* ==========================================
+           TUTORIAL OVERLAY
+           ========================================== */
+        #tutorial-overlay {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8);
+            z-index: 9999; display: none; cursor: pointer;
+        }
+        .tut-msg {
+            position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
+            font-size: 24px; font-weight: bold; color: #fff; text-shadow: 0 2px 10px #000;
+            animation: pulse-text 1.5s infinite; pointer-events: none;
+        }
+        @keyframes pulse-text { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .tut-box {
+            position: absolute; background: rgba(20, 20, 20, 0.95); border: 2px solid #ffcc00;
+            padding: 15px; border-radius: 8px; color: #fff; font-family: sans-serif;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8); pointer-events: none;
+        }
+        .tut-box h3 { color: #ffcc00; margin-bottom: 8px; font-size: 16px; text-transform: uppercase; }
+        .tut-box p { font-size: 13px; line-height: 1.5; color: #ccc; }
+        .tut-box::after { content: ''; position: absolute; border: 10px solid transparent; }
+        
+        .tut-top { top: 25%; left: 50%; transform: translateX(-50%); width: 300px; text-align: center; }
+        .tut-top::after { top: -20px; left: 50%; transform: translateX(-50%); border-bottom-color: #ffcc00; }
+        
+        .tut-bottom-left { bottom: 38vh; left: 12vw; width: 280px; }
+        .tut-bottom-left::after { bottom: -20px; left: 50%; transform: translateX(-50%); border-top-color: #ffcc00; }
+        
+        .tut-bottom-center { bottom: 38vh; left: 50%; transform: translateX(-50%); width: 320px; }
+        .tut-bottom-center::after { bottom: -20px; left: 50%; transform: translateX(-50%); border-top-color: #ffcc00; }
+        
+        .tut-bottom-right { bottom: 38vh; right: 12vw; width: 280px; }
+        .tut-bottom-right::after { bottom: -20px; left: 50%; transform: translateX(-50%); border-top-color: #ffcc00; }
+
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+
+    <script>
+        window.isSimPaused = false;
+
+        function showMenu() {
+            document.getElementById('screen-docs').style.display = 'none';
+            document.getElementById('screen-menu').style.display = 'grid';
+        }
+        function showDocs(tab) {
+            document.getElementById('screen-menu').style.display = 'none';
+            document.getElementById('screen-docs').style.display = 'flex';
+            showDocTab(tab || 'overview');
+        }
+        function startSimulation() {
+            document.getElementById('screen-menu').style.display = 'none';
+            document.getElementById('screen-docs').style.display = 'none';
+            window.dispatchEvent(new Event('start-sim'));
+            showTutorial(); 
+        }
+        function showDocTab(name) {
+            document.querySelectorAll('.docs-pane').forEach(function(p) { p.classList.remove('active'); });
+            document.querySelectorAll('.docs-tab').forEach(function(t) { t.classList.remove('active'); });
+            document.getElementById('pane-' + name).classList.add('active');
+            document.getElementById('tab-' + name).classList.add('active');
+        }
+        function showTutorial() {
+            window.isSimPaused = true;
+            document.getElementById('tutorial-overlay').style.display = 'block';
+        }
+        function hideTutorial() {
+            window.isSimPaused = false;
+            document.getElementById('tutorial-overlay').style.display = 'none';
+        }
+    </script>
+
+    <!-- ============ MAIN MENU ============ -->
+    <div id="screen-menu" class="overlay-screen" style="display: grid;">
+        <div class="menu-top-left">
+            <div class="menu-eyebrow">GMC 707 AVIONICS SUITE</div>
+            <div class="menu-title">Advanced Avionics<br>Concept Simulator</div>
+            <div class="menu-sub">
+                A software-based autopilot demonstrator covering roll &amp; pitch stabilization,
+                heading hold, simulated altitude hold, and autoland — modeled on Garmin
+                Perspective+ style avionics.
+            </div>
+        </div>
+        <div class="menu-bottom-left">
+            <div class="menu-actions">
+                <button class="menu-btn primary" onclick="startSimulation()">▶ Start simulation</button>
+                <button class="menu-btn" onclick="showDocs('overview')">Documentation</button>
+            </div>
+        </div>
+        <div class="menu-top-right">
+            <img src="https://raw.githubusercontent.com/nikaelum/avionics-project-June2026/main/a5e0e022-7ff7-41a7-85b4-99d181bd441c.png" alt="School Logo" class="school-logo">
+        </div>
+        <div class="menu-bottom-right">
+            <div class="team-title">DEVELOPED BY</div>
+            <ul class="team-list">
+                <li>Lance Joshua C. Boyoc</li>
+                <li>Elijah Reysus D. Francisco</li>
+                <li>Ivan-Zyed I. Jupurie</li>
+                <li>Ebo E. Lacandula</li>
+                <li>Rhoslaine Mhea J.  Ledesma</li>
+                <li>Nikko Miguel D. Policios</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- ============ DOCUMENTATION ============ -->
+    <div id="screen-docs" class="overlay-screen">
+        <div class="docs-container">
+            <div class="docs-header">
+                <div class="docs-title">DOCUMENTATION</div>
+                <div class="docs-header-actions">
+                    <button class="btn" onclick="showMenu()">← Menu</button>
+                    <button class="btn lvl-btn" onclick="startSimulation()">▶ Start simulation</button>
+                </div>
+            </div>
+            <div class="docs-tabs">
+                <button id="tab-overview" class="docs-tab" onclick="showDocTab('overview')">Overview</button>
+                <button id="tab-logic" class="docs-tab" onclick="showDocTab('logic')">Control logic</button>
+                <button id="tab-mapping" class="docs-tab" onclick="showDocTab('mapping')">HW/SW mapping</button>
+                <button id="tab-glossary" class="docs-tab" onclick="showDocTab('glossary')">Terminology</button>
+                <button id="tab-displays" class="docs-tab" onclick="showDocTab('displays')">Display Guide</button>
+            </div>
+            <div class="docs-body">
+                <!-- SYSTEM ARCHITECTURE -->
+                <div id="pane-overview" class="docs-pane active">
+                    <h2>System Architecture</h2>
+                    <p>Due to supply chain constraints and lead times for physical components, this project was pivoted from a physical Arduino build to a high-fidelity software simulation. However, the underlying engineering architecture remains identical to a physical microcontroller system.</p>
+                    
+                    <h3>The Control Loop</h3>
+                    <p>In a physical build, an Arduino relies on a continuous <code>void loop()</code> to read sensors, calculate errors, and write to servos. In this simulator, we utilize the browser's <code>requestAnimationFrame()</code> to create a 60Hz control loop. Every 16 milliseconds, the system:</p>
+                    <ul>
+                        <li><strong>Reads State:</strong> Polls the virtual environment (simulating MPU6050 IMU and Pitot tube data).</li>
+                        <li><strong>Computes Logic:</strong> Passes the data through the Autopilot PID controllers.</li>
+                        <li><strong>Actuates:</strong> Applies time-scaled low-pass filters to animate the 3D control surfaces (simulating PWM servo signals).</li>
+                    </ul>
+                </div>
+
+                <!-- CONTROL LOGIC -->
+                <div id="pane-logic" class="docs-pane">
+                    <h2>Control Logic (PID Implementation)</h2>
+                    <p>The autopilot fulfills all four rubric requirements using Proportional-Integral-Derivative (PID) closed-loop controllers to eliminate error between the current state and the target state.</p>
+                    
+                    <h3>1. Roll Stabilization & 2. Heading Hold</h3>
+                    <p>Lateral navigation (LNAV) calculates the cross-track error from the flight plan. The derivative of this error is smoothed using an Exponential Moving Average (EMA) to prevent micro-oscillations. The resulting target heading is fed into a roll-command loop, capping the bank angle at standard rate turns.</p>
+
+                    <h3>3. Pitch Stabilization & 4. Altitude Hold</h3>
+                    <p>Vertical navigation (VNAV) calculates the altitude error relative to the 3.0° glideslope. The PID controller outputs a Target Vertical Speed (VS). A secondary control loop compares the current VS to the Target VS, outputting a pitch command to the virtual elevator to maintain the simulated altitude.</p>
+                </div>
+
+                <!-- HW/SW MAPPING -->
+                <div id="pane-mapping" class="docs-pane">
+                    <h2>Hardware to Software Mapping</h2>
+                    <p>To demonstrate mastery of the original hardware brief, the following table maps the intended physical components to their software equivalents in this simulator:</p>
+                    
+                    <br>
+                    <table style="width:100%; text-align:left; border-collapse: collapse; font-size: 13px;">
+                        <tr style="border-bottom: 1px solid #444; color: #ffcc00;">
+                            <th style="padding-bottom: 8px;">Intended Hardware</th>
+                            <th style="padding-bottom: 8px;">Software Equivalent</th>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #222;">
+                            <td style="padding: 8px 0;">Arduino Microcontroller</td>
+                            <td style="padding: 8px 0;">JavaScript ES6 Engine (Main Thread)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #222;">
+                            <td style="padding: 8px 0;">MPU6050 (Gyro/Accelerometer)</td>
+                            <td style="padding: 8px 0;"><code>window.flightState</code> (Pitch, Roll, Yaw kinematics)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #222;">
+                            <td style="padding: 8px 0;">BMP280 (Barometric Altimeter)</td>
+                            <td style="padding: 8px 0;">Y-Axis spatial coordinates in the 3D environment</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #222;">
+                            <td style="padding: 8px 0;">Micro Servo Motors (SG90)</td>
+                            <td style="padding: 8px 0;">Three.js <code>quaternion.setFromAxisAngle()</code> animations</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #222;">
+                            <td style="padding: 8px 0;">RC Transmitter / Receiver</td>
+                            <td style="padding: 8px 0;">HTML DOM Mouse Drag & Keyboard Event Listeners</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0;">Physical Scaled Aircraft</td>
+                            <td style="padding: 8px 0;">Low-Poly GLTF 3D Model with rigged control surfaces</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <!-- TERMINOLOGY / GLOSSARY -->
+                <div id="pane-glossary" class="docs-pane">
+                    <h2>Aviation Terminology & Acronyms</h2>
+                    <p>Aviation relies heavily on acronyms. Use this cheat sheet to understand the systems and readouts used in this simulator.</p>
+                    
+                    <div class="glossary-grid">
+                        <div class="glossary-term">AP</div>
+                        <div class="glossary-def"><strong>Autopilot:</strong> The computer system that automatically manipulates the flight controls to follow a path.</div>
+                        
+                        <div class="glossary-term">A/THR</div>
+                        <div class="glossary-def"><strong>Autothrottle:</strong> Automatically adjusts engine power to maintain a specific target speed.</div>
+                        
+                        <div class="glossary-term">FD</div>
+                        <div class="glossary-def"><strong>Flight Director:</strong> The magenta crosshairs on the screen. It calculates exactly where the nose should point. If AP is off, the human pilot manually steers to follow the FD.</div>
+                        
+                        <div class="glossary-term">LVL</div>
+                        <div class="glossary-def"><strong>Level Mode:</strong> An emergency panic button. If the pilot gets disoriented, pressing this instantly returns the aircraft to straight and level flight.</div>
+                        
+                        <div class="glossary-term">PFD & ND</div>
+                        <div class="glossary-def"><strong>Primary Flight Display & Navigation Display:</strong> The two main computer screens in a modern "Glass Cockpit".</div>
+                        
+                        <div class="glossary-term">FMA</div>
+                        <div class="glossary-def"><strong>Flight Mode Annunciator:</strong> The text at the very top of the PFD. It tells the pilot exactly what the autopilot is currently doing.</div>
+                        
+                        <div class="glossary-term">LNAV / VNAV</div>
+                        <div class="glossary-def"><strong>Lateral / Vertical Navigation:</strong> GPS-based autopilot modes. LNAV steers left/right along a route; VNAV climbs/descends to target altitudes.</div>
+                        
+                        <div class="glossary-term">LOC & G/S</div>
+                        <div class="glossary-def"><strong>Localizer & Glide Slope:</strong> Radio beams broadcast from a runway for precision landings. LOC aligns the plane with the center of the runway; G/S guides the descent angle.</div>
+                        
+                        <div class="glossary-term">RA</div>
+                        <div class="glossary-def"><strong>Radio Altimeter:</strong> A radar that measures the exact distance to the physical ground below the plane. Used only during the final landing phase (below 2,500 ft).</div>
+                        
+                        <div class="glossary-term">FPM & KT</div>
+                        <div class="glossary-def"><strong>Feet Per Minute & Knots:</strong> FPM measures how fast the plane is climbing or sinking. Knots (KT) measure speed (1 knot = 1.15 mph).</div>
+                    </div>
+                </div>
+
+                <!-- DISPLAY GUIDE -->
+                <div id="pane-displays" class="docs-pane">
+                    <h2>Understanding the Glass Cockpit</h2>
+                    <p>Modern aircraft replace mechanical dials with digital screens. Here is how to read the two main displays in our simulator.</p>
+                    
+                    <div class="diagram-container">
+                        <!-- PFD DIAGRAM -->
+                        <div class="diagram-card">
+                            <div class="diagram-title">Primary Flight Display (PFD)</div>
+                            <div class="screen-wireframe">
+                                <div class="wf-box wf-fma">1. FMA (Autopilot Status)</div>
+                                <div class="wf-box wf-spd">2. Speed<br>Tape</div>
+                                <div class="wf-box wf-alt">3. Altitude<br>Tape</div>
+                                <div class="wf-box wf-att">4. Attitude Indicator<br>& Flight Director</div>
+                                <div class="wf-box wf-hsi">5. Compass / HSI</div>
+                            </div>
+                            <ul class="diagram-legend">
+                                <li><strong>1. FMA:</strong> Shows active AP modes (e.g., LOC, G/S).</li>
+                                <li><strong>2. Speed Tape:</strong> Current speed in knots. The green number is your exact speed.</li>
+                                <li><strong>3. Altitude Tape:</strong> Current height in feet.</li>
+                                <li><strong>4. Attitude Indicator:</strong> The artificial horizon. Blue is sky, brown is ground. The magenta crosshairs (Flight Director) show where to steer.</li>
+                                <li><strong>5. Compass:</strong> Shows your current heading.</li>
+                            </ul>
+                        </div>
+
+                        <!-- ND DIAGRAM -->
+                        <div class="diagram-card">
+                            <div class="diagram-title">Navigation Display (ND)</div>
+                            <div class="screen-wireframe">
+                                <div class="wf-box wf-wind">1. Wind Data</div>
+                                <div class="wf-box wf-tas">2. Speed Data</div>
+                                <div class="wf-box wf-map">3. Moving Map & Flight Plan</div>
+                            </div>
+                            <ul class="diagram-legend">
+                                <li><strong>1. Wind Data:</strong> Shows the speed and direction of the crosswind pushing against the aircraft.</li>
+                                <li><strong>2. Speed Data:</strong> Shows Ground Speed (GS) and True Airspeed (TAS).</li>
+                                <li><strong>3. Moving Map:</strong> A top-down view of the aircraft (the white triangle). The magenta line is the active GPS route to the runway.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TUTORIAL OVERLAY ============ -->
+    <div id="tutorial-overlay" onclick="hideTutorial()">
+        <div class="tut-msg">SIMULATION PAUSED - CLICK ANYWHERE TO CONTINUE</div>
+        
+        <div class="tut-box tut-top">
+            <h3>3D Viewport</h3>
+            <p>Drag the screen to rotate the camera and view different angles of the aircraft.</p>
+        </div>
+        
+        <div class="tut-box tut-bottom-left">
+            <h3>Primary Flight Display (PFD)</h3>
+            <p>Shows attitude, airspeed (left tape), altitude (right tape), and compass (bottom).<br><br>
+            <strong>FMA (Top):</strong> Flight Mode Annunciator shows active autopilot modes.</p>
+        </div>
+        
+        <div class="tut-box tut-bottom-center">
+            <h3>Flight Controls</h3>
+            <p>Drag the yoke, throttle, and pedals to fly manually.<br><br>
+            <em>Note: Keyboard inputs (W/A/S/D/Q/E and Arrows) can also be used for demonstration purposes.</em></p>
+        </div>
+        
+        <div class="tut-box tut-bottom-right">
+            <h3>Navigation Display (ND)</h3>
+            <p>Shows the active flight plan, waypoints, and aircraft heading relative to the environment.</p>
+        </div>
+    </div>
+
+    <!-- GFC 700 Style Hotbar -->
+    <div id="top-bar">
+        <div class="gfc-panel">
+            <span class="gfc-label">GMC 707</span>
+            <button id="ap-btn" class="gfc-btn">AP</button>
+            <button id="athr-btn" class="gfc-btn">A/THR</button>
+            <button id="fd-btn" class="gfc-btn active">FD</button>
+            <button id="lvl-btn" class="gfc-btn lvl-btn">LVL</button>
+        </div>
+        <div class="sys-panel">
+            <button id="help-btn" class="btn help-btn" onclick="showTutorial()">Help / Tutorial</button>
+            <button id="weather-btn" class="btn">Weather: Clear</button>
+            <button id="cam-btn" class="btn">Camera: Free (Orbit)</button> 
+            <button id="speed-btn" class="btn">Speed: 1x</button>
+            <button id="reset-btn" class="btn reset-btn">Random Spawn</button>
+            <button id="menu-btn" class="btn" onclick="showMenu()">Menu</button>
+        </div>
+    </div>
+
+    <!-- Main Workspace Container -->
+    <div id="app-container">
+        
+        <!-- 3D FLIGHT VIEW (Top) -->
+        <div id="top-panel">
+            
+            <!-- Standalone Audio Warning -->
+            <div id="audio-warning">🔊 Click to Enable GPWS Audio</div>
+
+            <!-- Upgraded Landing Debrief Overlay -->
+            <div id="landing-overlay">
+                <div class="ld-header">FLIGHT DEBRIEF</div>
+                <div class="score-row"><span>Sink Rate</span><span id="grade-fpm">-150 FPM</span></div>
+                <div class="score-row"><span>Touchdown Speed</span><span id="grade-speed">103 KT</span></div>
+                <div class="score-row"><span>Lateral Deviation</span><span id="grade-loc">6 FT RIGHT</span></div>
+                <div class="score-row"><span>Touchdown Point</span><span id="grade-point">640 FT PAST</span></div>
+                <div class="ld-rating-row"><span>FINAL RATING</span><span id="grade-title">GOOD</span></div>
+                <div class="ld-rating-sub" id="grade-sub">Sink rate within normal range</div>
+                
+                <div class="ld-btn-container">
+                    <button id="ld-reset-btn" class="ld-btn">Acknowledge & Reset</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- AVIONICS DECK (Bottom) -->
+        <div id="bottom-panel">
+            <canvas id="avionics-canvas" class="avionics-screen"></canvas>
+
+            <!-- CENTER FLIGHT CONTROLS -->
+            <div id="center-controls">
+                <div class="controls-label">FLIGHT CONTROLS</div>
+                <div id="yoke-container">
+                    <div id="yoke-shaft"></div>
+                    <div id="yoke">
+                        <div class="yoke-grip"></div>
+                        <div class="yoke-center-logo"></div>
+                        <div class="yoke-grip"></div>
+                    </div>
+                </div>
+                <div id="lower-controls">
+                    <div id="throttle-container">
+                        <div id="throttle-track"></div>
+                        <div id="throttle-lever">
+                            <div class="throttle-grip"></div>
+                        </div>
+                        <div class="throttle-label">THR</div>
+                    </div>
+                    <div id="pedals-container">
+                        <div id="pedal-left" class="pedal"><div class="pedal-lines"></div></div>
+                        <div id="pedal-right" class="pedal"><div class="pedal-lines"></div></div>
+                        <div class="pedals-label">YAW</div>
+                    </div>
+                </div>
+            </div>
+
+            <canvas id="nd-canvas" class="avionics-screen"></canvas>
+        </div>
+
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        const TOUCHDOWN_Y = 3.8; 
+
+        // ==========================================
+        // 1. FLIGHT PLAN & AVIONICS SYSTEMS
+        // ==========================================
+        window.flightPlan = [];
+        window.activeWpIndex = 1;
+
+        function generateFlightPlan(state) {
+            window.flightPlan = [{ x: state.x, z: state.z, alt: state.y, speed: state.speed, name: "PPOS" }];
+            let side = state.x > 0 ? 1 : -1;
+            let iafZ = 25000;
+            let patternX = 15000 * side;
+
+            if (state.z < 18000) {
+                if (state.z < 5000) {
+                    window.flightPlan.push({x: state.x, z: -10000, alt: 4000, speed: 120, name: "UPWIND"});
+                    window.flightPlan.push({x: patternX, z: -10000, alt: 4000, speed: 120, name: "CROSSWIND"});
+                }
+                window.flightPlan.push({x: patternX, z: iafZ + 6000, alt: 4000, speed: 100, name: "DOWNWIND"});
+                window.flightPlan.push({x: patternX * 0.5, z: iafZ, alt: 3000, speed: 90, name: "BASE"});
+                window.flightPlan.push({x: 0, z: iafZ, alt: 3000, speed: 90, name: "IAF"});
+            } else {
+                let interceptZ = Math.max(iafZ, state.z - 5000);
+                window.flightPlan.push({x: 0, z: interceptZ, alt: 3000, speed: 90, name: "IAF"});
+            }
+            
+            window.flightPlan.push({x: 0, z: 10000, alt: 2000, speed: 85, name: "FAF"});
+            window.flightPlan.push({x: 0, z: -1000, alt: TOUCHDOWN_Y, speed: 80, name: "RWY"});
+            
+            window.activeWpIndex = 1; 
+            if (state.flightPhase === 'SPAWNING') state.flightPhase = 'APPROACH';
+        }
+
+        const autothrust = {
+            update(state, dt) {
+                if (!state.athrActive || dt <= 0 || state.flightPhase === 'LANDED') return;
+
+                let targetSpeed = 160;
+                if (window.flightPlan[window.activeWpIndex]) {
+                    targetSpeed = window.flightPlan[window.activeWpIndex].speed;
+                }
+
+                const radAlt = state.y - TOUCHDOWN_Y;
+                const isFinal = (window.flightPlan[window.activeWpIndex] && window.flightPlan[window.activeWpIndex].name === 'RWY') || state.flightPhase === 'LANDING';
+
+                if (state.apActive && isFinal && radAlt < 20 && radAlt > 0) {
+                    state.athrMode = 'RETARD';
+                    state.throttle = 0.0; 
+                } else {
+                    state.athrMode = 'SPD';
+                    const speedError = targetSpeed - state.speed;
+                    state.throttle += speedError * 0.5 * dt;
+                    state.throttle = Math.max(0.0, Math.min(1.0, state.throttle));
+                }
+            }
+        };
+
+        const autopilot = {
+            enabled: false,
+            targetGlideslope: 3.0,  
+            lnavIntegral: 0, prevLnavErr: 0, locIntegral: 0, prevLocErr: 0, gsIntegral: 0, prevAltError: 0,
+            
+            smoothedLocDeriv: 0, smoothedLnavDeriv: 0, smoothedAltDeriv: 0,
+            
+            engage() {
+                this.enabled = true;
+                this.lnavIntegral = 0; this.locIntegral = 0; this.gsIntegral = 0;
+                this.smoothedLocDeriv = 0; this.smoothedLnavDeriv = 0; this.smoothedAltDeriv = 0;
+                generateFlightPlan(window.flightState);
+            },
+            
+            disengage() { this.enabled = false; },
+            
+            update(state, dt) {
+                if (!this.enabled || dt <= 0 || state.flightPhase === 'LANDED') return;
+
+                const damp = (current, target, rate) => current + (target - current) * Math.min(1, rate * dt);
+
+                if (state.emergencyLeveling) {
+                    let targetRoll = 0;
+                    let targetPitch = 0;
+                    
+                    let targetYokeRoll = Math.max(-1, Math.min(1, (targetRoll - state.roll) * 3.33));
+                    let targetYokePitch = Math.max(-1, Math.min(1, (targetPitch - state.pitch) * 5.0));
+                    
+                    state.yokeRoll = damp(state.yokeRoll, targetYokeRoll, 8.0);
+                    state.yokePitch = damp(state.yokePitch, targetYokePitch, 8.0);
+                    state.yokeYaw = damp(state.yokeYaw, 0, 8.0);
+
+                    state.roll += (targetRoll - state.roll) * 2.0 * dt;
+                    state.pitch += (targetPitch - state.pitch) * 2.0 * dt;
+
+                    state.fdRoll = damp(state.fdRoll, targetRoll, 6.0);
+                    state.fdPitch = damp(state.fdPitch, targetPitch, 6.0);
+
+                    if (Math.abs(state.roll) < 0.01 && Math.abs(state.pitch) < 0.01) {
+                        state.roll = 0;
+                        state.pitch = 0;
+                        state.emergencyLeveling = false;
+                        
+                        this.lnavIntegral = 0;
+                        this.locIntegral = 0;
+                        this.gsIntegral = 0;
+                        this.smoothedLocDeriv = 0;
+                        this.smoothedLnavDeriv = 0;
+                        this.smoothedAltDeriv = 0;
+                        generateFlightPlan(state); 
+                    }
+                    return; 
+                }
+
+                if (window.activeWpIndex >= window.flightPlan.length) window.activeWpIndex = window.flightPlan.length - 1;
+                
+                let wpA = window.flightPlan[window.activeWpIndex - 1];
+                let wpB = window.flightPlan[window.activeWpIndex];
+                let wpC = window.flightPlan[window.activeWpIndex + 1];
+
+                let isFinal = (wpB.name === 'RWY') || state.flightPhase === 'LANDING';
+
+                let dx = wpB.x - wpA.x; let dz = wpB.z - wpA.z;
+                let legLen = Math.max(1, Math.hypot(dx, dz));
+                let legDirX = dx / legLen; let legDirZ = dz / legLen;
+
+                let px = state.x - wpA.x; let pz = state.z - wpA.z;
+                let distToWp = Math.hypot(wpB.x - state.x, wpB.z - state.z);
+                let atd = px * legDirX + pz * legDirZ; 
+
+                let leadDist = 500; 
+                if (wpC) {
+                    let leg1Hdg = Math.atan2(-dx, -dz);
+                    let leg2Hdg = Math.atan2(-(wpC.x - wpB.x), -(wpC.z - wpB.z));
+                    let turnAngle = Math.abs(this.normalizeAngle(leg2Hdg - leg1Hdg));
+                    let turnRadius = (state.speed * state.speed) / (9.81 * Math.tan(20 * Math.PI / 180));
+                    leadDist = Math.max(500, Math.min(turnRadius * Math.tan(turnAngle / 2), legLen * 0.4)); 
+                }
+
+                if (distToWp < leadDist || atd > legLen + leadDist) {
+                    if (window.activeWpIndex < window.flightPlan.length - 1) { window.activeWpIndex++; return; } 
+                    else state.flightPhase = 'LANDING';
+                }
+
+                let targetRoll = 0;
+                if (isFinal) {
+                    let crossTrackError = state.x; 
+                    const rawLocDeriv = (crossTrackError - this.prevLocErr) / dt; this.prevLocErr = crossTrackError;
+                    this.smoothedLocDeriv = damp(this.smoothedLocDeriv, rawLocDeriv, 5.0); 
+                    
+                    this.locIntegral = Math.max(-5000, Math.min(5000, this.locIntegral + crossTrackError * dt));
+                    let targetHeading = (crossTrackError * 0.002) + (this.smoothedLocDeriv * 0.005) + (this.locIntegral * 0.0001);
+                    targetHeading = Math.max(-0.523, Math.min(0.523, targetHeading)); 
+                    targetRoll = -this.normalizeAngle(targetHeading - state.heading) * 2.5;
+                } else {
+                    let xtk = px * legDirZ - pz * legDirX; let desiredTrack = Math.atan2(-dx, -dz); 
+                    const rawLnavDeriv = (xtk - this.prevLnavErr) / dt; this.prevLnavErr = xtk;
+                    this.smoothedLnavDeriv = damp(this.smoothedLnavDeriv, rawLnavDeriv, 5.0); 
+                    
+                    this.lnavIntegral = Math.max(-5000, Math.min(5000, this.lnavIntegral + xtk * dt));
+                    let interceptAngle = -(xtk * 0.0005) - (this.smoothedLnavDeriv * 0.001) - (this.lnavIntegral * 0.00002);
+                    targetRoll = -this.normalizeAngle((desiredTrack + Math.max(-0.785, Math.min(0.785, interceptAngle))) - state.heading) * 2.5;
+                }
+                targetRoll = Math.max(-0.523, Math.min(0.523, targetRoll)); 
+                
+                let targetAlt = wpB.alt;
+                if (isFinal) targetAlt = Math.max(0, state.z + 1000) * Math.tan(this.targetGlideslope * Math.PI / 180) + TOUCHDOWN_Y;
+                else {
+                    let atd = px * legDirX + pz * legDirZ; 
+                    targetAlt = wpA.alt + (wpB.alt - wpA.alt) * Math.max(0, Math.min(1, atd / legLen));
+                }
+                
+                const altError = targetAlt - state.y; 
+                const rawAltDeriv = (altError - this.prevAltError) / dt; this.prevAltError = altError;
+                this.smoothedAltDeriv = damp(this.smoothedAltDeriv, rawAltDeriv, 5.0); 
+                
+                this.gsIntegral = Math.max(-1000, Math.min(1000, this.gsIntegral + altError * dt));
+                
+                let targetVS = Math.max(-25, Math.min(15, (isFinal ? -state.speed * Math.sin(this.targetGlideslope * Math.PI / 180) : 0) + (altError * 0.4) + (this.smoothedAltDeriv * 0.1) + (this.gsIntegral * 0.005)));
+                
+                let targetPitch = Math.max(-0.25, Math.min(0.3, (targetVS - state.vs) * 0.08));
+                
+                // Progressive Flare Logic for a PERFECT touchdown (> -100 FPM)
+                if (state.y < 50 && isFinal) {
+                    const radAlt = Math.max(0, state.y - TOUCHDOWN_Y);
+                    const approachVS = -state.speed * Math.sin(this.targetGlideslope * Math.PI / 180);
+                    
+                    // Target a softer touchdown (-1.0 = approx -60 FPM)
+                    const firmTouchdownVS = -1.0; 
+                    
+                    // Calculate linear progress (0 at 50ft, 1 at 0ft)
+                    let t = Math.max(0, Math.min(1, (50 - radAlt) / 50)); 
+                    
+                    // Apply an ease-out curve so the flare initiates earlier and smooths out
+                    let t_ease = Math.sin(t * Math.PI / 2);
+                    
+                    const flareTargetVS = approachVS * (1 - t_ease) + firmTouchdownVS * t_ease;
+                    
+                    // OPTIMIZED: Pitch gain set to 0.20 for the perfect balance of sink rate and touchdown zone
+                    targetPitch = Math.max(-0.25, Math.min(0.3, (flareTargetVS - state.vs) * 0.20));
+                }
+                
+                let targetYokeRoll = Math.max(-1, Math.min(1, (targetRoll - state.roll) * 3.33));
+                let targetYokePitch = Math.max(-1, Math.min(1, (targetPitch - state.pitch) * 5.0));
+                
+                state.yokeRoll = damp(state.yokeRoll, targetYokeRoll, 8.0);
+                state.yokePitch = damp(state.yokePitch, targetYokePitch, 8.0);
+                state.yokeYaw = damp(state.yokeYaw, 0, 8.0); 
+                
+                state.roll += (targetRoll - state.roll) * 2.0 * dt;
+                state.pitch += (targetPitch - state.pitch) * 2.0 * dt;
+
+                state.fdRoll = damp(state.fdRoll, targetRoll, 6.0); 
+                state.fdPitch = damp(state.fdPitch, targetPitch, 6.0);
+            },
+            normalizeAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+        };
+
+        function getRandomSpawnState() {
+            const randomY = 3000 + Math.random() * 5000; 
+            let state = {
+                flightPhase: 'SPAWNING', 
+                x: (Math.random() * 40000) - 20000, y: randomY, z: (Math.random() * 50000) - 10000,        
+                pitch: 0, roll: 0, heading: Math.random() * Math.PI * 2, speed: 160, throttle: 0.6, 
+                apActive: false, athrActive: false, athrMode: 'SPD', fdActive: true, 
+                fdRoll: 0, fdPitch: 0, yokePitch: 0, yokeRoll: 0, yokeYaw: 0, vs: 0, 
+                windX: (Math.random() > 0.5 ? 1 : -1) * (Math.random() * 12),
+                lastRadAlt: randomY - TOUCHDOWN_Y, lastSinkRateTime: 0, locDots: 0, gsDots: 0, ilsDistance: 0,
+                emergencyLeveling: false
+            };
+            generateFlightPlan(state);
+            return state;
+        }
+        
+        window.flightState = getRandomSpawnState();
+        let isLanded = false; let isFoggy = false; let audioUnlocked = false;
+
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            audioUnlocked = true;
+            document.getElementById('audio-warning').style.display = 'none';
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+        }
+        window.addEventListener('click', unlockAudio);
+        window.addEventListener('keydown', unlockAudio);
+
+        function speak(text) {
+            // Do not queue or play audio if simulation is fast-forwarding
+            if (!window.speechSynthesis || simSpeed !== 1) return;
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.1; 
+            utterance.pitch = 0.8; 
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // ==========================================
+        // 2. THREE.JS VIEWPORT (TOP PANEL)
+        // ==========================================
+        const container = document.getElementById('top-panel');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); 
+        scene.fog = new THREE.Fog(0x87CEEB, 2000, 50000); 
+        
+        const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 5.0, 60000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight); 
+        renderer.setPixelRatio(window.devicePixelRatio); 
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+        
+        let cameraMode = 'free'; let chaseDistance = 40;
+        let camHeading = 0; let camDistSmoothed = chaseDistance;
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.05; 
+        controls.enabled = true; controls.enablePan = false; 
+        controls.autoRotate = false; 
+        controls.minDistance = 15; controls.maxDistance = 600; 
+        controls.maxPolarAngle = (Math.PI / 2) - 0.02; 
+        
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8); 
+        dirLight.position.set(500, 1000, 500); dirLight.castShadow = true;
+        dirLight.shadow.camera.top = 200; dirLight.shadow.camera.bottom = -200; 
+        dirLight.shadow.camera.left = -200; dirLight.shadow.camera.right = 200;
+        scene.add(dirLight);
+
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(200000, 200000), new THREE.MeshStandardMaterial({ color: 0xFFFFFF}) );
+        ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+        
+        const gridHelper = new THREE.GridHelper(200000, 100, 0x444444, 0x222222); 
+        gridHelper.position.y = 0.3; scene.add(gridHelper);
+        
+        const runwayGroup = new THREE.Group();
+        const runway = new THREE.Mesh(new THREE.PlaneGeometry(100, 8000), new THREE.MeshStandardMaterial({ color: 0x1a1a1a }));
+        runway.rotation.x = -Math.PI / 2; runway.position.set(0, 0.5, -4000); runway.receiveShadow = true; runwayGroup.add(runway);
+
+        for(let i = 0; i < 80; i++) {
+            const dash = new THREE.Mesh(new THREE.PlaneGeometry(2, 50), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            dash.rotation.x = -Math.PI / 2; dash.position.set(0, 0.6, -(i * 100) - 50); runwayGroup.add(dash);
+        }
+        for(let i = -4; i <= 4; i++) {
+            if (i === 0) continue; 
+            const key = new THREE.Mesh(new THREE.PlaneGeometry(4, 60), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            key.rotation.x = -Math.PI / 2; key.position.set(i * 9, 0.6, 0); runwayGroup.add(key);
+        }
+
+        const aimGeo = new THREE.PlaneGeometry(15, 100); const aimMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const aimLeft = new THREE.Mesh(aimGeo, aimMat); aimLeft.rotation.x = -Math.PI / 2; aimLeft.position.set(-25, 0.6, -1000); 
+        const aimRight = aimLeft.clone(); aimRight.position.set(25, 0.6, -1000); runwayGroup.add(aimLeft, aimRight); scene.add(runwayGroup);
+
+        const approachGroup = new THREE.Group();
+        for (let z = 100; z <= 3000; z += 100) {
+            const centerBar = new THREE.Mesh(new THREE.PlaneGeometry(12, 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            centerBar.rotation.x = -Math.PI / 2; centerBar.position.set(0, 0.7, z); approachGroup.add(centerBar);
+            if (z <= 1000) {
+                const redLeft = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+                redLeft.rotation.x = -Math.PI / 2; redLeft.position.set(-15, 0.7, z);
+                const redRight = redLeft.clone(); redRight.position.set(15, 0.7, z); approachGroup.add(redLeft, redRight);
+            }
+        }
+        for (let x = -45; x <= 45; x += 6) {
+            const green = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+            green.rotation.x = -Math.PI / 2; green.position.set(x, 0.8, 0); approachGroup.add(green);
+        }
+        scene.add(approachGroup);
+
+        const papiLights = []; const papiGroup = new THREE.Group();
+        for(let i = 0; i < 4; i++) {
+            const light = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            light.position.set(-70 - (i * 10), 2, -1000); papiGroup.add(light); papiLights.push(light.material);
+        }
+        scene.add(papiGroup);
+
+        const aircraft = new THREE.Group(); scene.add(aircraft); 
+        let propeller = null, aileronL = null, aileronR = null, elevator = null, rudder = null;
+        
+        function setHingePivot ( mesh, xAlign, yAlign, zAlign ) {
+            mesh.geometry.computeBoundingBox(); const box = mesh.geometry.boundingBox; const pivot = new THREE.Vector3();
+            pivot.x = xAlign === 0 ? (box.max.x + box.min.x) / 2 : (xAlign > 0 ? box.max.x : box.min.x);
+            pivot.y = yAlign === 0 ? (box.max.y + box.min.y) / 2 : (yAlign > 0 ? box.max.y : box.min.y);
+            pivot.z = zAlign === 0 ? (box.max.z + box.min.z) / 2 : (zAlign > 0 ? box.max.z : box.min.z);
+            mesh.geometry.translate(-pivot.x, -pivot.y, -pivot.z); mesh.position.copy(pivot);
+        }
+        
+        const loader = new GLTFLoader();
+        loader.load('https://raw.githubusercontent.com/nikaelum/avionics-project-June2026/main/low_poly_plane.glb', function(gltf) {
+            const model = gltf.scene; model.scale.set(2, 2, 2); model.rotation.y = Math.PI; 
+            model.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true; child.receiveShadow = true;
+                    if (child.name === 'Propeller_Plane_0') { propeller = child; setHingePivot(propeller, 0, 0, 0); } 
+                    if (child.name === 'LeftAileron_Plane_0') { aileronL = child; setHingePivot(aileronL, 0, 0, 1); } 
+                    if (child.name === 'RightAileron_Plane_0') { aileronR = child; setHingePivot(aileronR, 0, 0, 1); } 
+                    if (child.name === 'Elevator_Plane_0') { elevator = child; setHingePivot(elevator, 0, 0, 1); } 
+                    if (child.name === 'Rudder_Plane_0') { rudder = child; setHingePivot(rudder, 0, 0, 1); } 
+                }
+            });
+            aircraft.add(model);
+        });
+
+        window.addEventListener('resize', () => { 
+            renderer.setSize(container.clientWidth, container.clientHeight); 
+            camera.aspect = container.clientWidth / container.clientHeight; 
+            camera.updateProjectionMatrix(); 
+        });
+
+        container.addEventListener('wheel', (e) => {
+            if (cameraMode === 'chase') { chaseDistance = Math.max(15, Math.min(chaseDistance + e.deltaY * 0.05, 300)); }
+        }, { passive: true });
+
+
+        // ==========================================
+        // 3. UI CONTROLS & LOGIC
+        // ==========================================
+        let simSpeed = 1;
+        const speedLevels = [1, 2, 4, 8, 16];
+
+        function toggleAP() {
+            const btn = document.getElementById('ap-btn');
+            if (autopilot.enabled) {
+                autopilot.disengage(); window.flightState.apActive = false; btn.classList.remove('active');
+                window.flightState.emergencyLeveling = false; 
+            } else {
+                autopilot.engage(); window.flightState.apActive = true; btn.classList.add('active');
+            }
+            btn.blur();
+        }
+
+        function toggleATHR() {
+            window.flightState.athrActive = !window.flightState.athrActive;
+            const btn = document.getElementById('athr-btn');
+            window.flightState.athrActive ? btn.classList.add('active') : btn.classList.remove('active');
+            btn.blur();
+        }
+
+        function toggleFD() {
+            window.flightState.fdActive = !window.flightState.fdActive;
+            const btn = document.getElementById('fd-btn');
+            window.flightState.fdActive ? btn.classList.add('active') : btn.classList.remove('active');
+            btn.blur();
+        }
+
+        function triggerLevel() {
+            autopilot.engage();
+            window.flightState.apActive = true;
+            document.getElementById('ap-btn').classList.add('active');
+            
+            window.flightState.emergencyLeveling = true;
+            
+            window.flightState.yokeRoll = 0; 
+            window.flightState.yokePitch = 0; 
+            window.flightState.yokeYaw = 0;
+            
+            document.getElementById('lvl-btn').blur();
+        }
+
+        function resetSimulator() {
+            isLanded = false; document.getElementById('landing-overlay').style.display = 'none';
+            Object.assign(window.flightState, getRandomSpawnState());
+            
+            autopilot.disengage();
+            document.getElementById('ap-btn').classList.remove('active');
+            document.getElementById('athr-btn').classList.remove('active');
+            document.getElementById('fd-btn').classList.add('active');
+            
+            cameraMode = 'free';
+            controls.enabled = true;
+            controls.autoRotate = false;
+            const camBtn = document.getElementById('cam-btn');
+            if(camBtn) { camBtn.innerText = "Camera: Free (Orbit)"; camBtn.style.color = '#ffaa00'; }
+
+            const s = window.flightState;
+            aircraft.position.set(s.x, s.y, s.z); aircraft.rotation.set(s.pitch, s.heading, -s.roll, 'YXZ');
+            camHeading = s.heading; camDistSmoothed = chaseDistance;
+
+            const cameraOffset = new THREE.Vector3(0, Math.max(5, chaseDistance * 0.25), chaseDistance).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.heading);
+            camera.position.copy(aircraft.position.clone().add(cameraOffset));
+            camera.lookAt(aircraft.position.clone().add(new THREE.Vector3(0, 0, -20).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.heading)));
+            
+            controls.target.copy(aircraft.position); controls.update();
+            for (let key in keys) keys[key] = false;
+        }
+
+        document.getElementById('ap-btn').addEventListener('click', toggleAP);
+        document.getElementById('athr-btn').addEventListener('click', toggleATHR);
+        document.getElementById('fd-btn').addEventListener('click', toggleFD);
+        document.getElementById('lvl-btn').addEventListener('click', triggerLevel);
+        
+        document.getElementById('speed-btn').addEventListener('click', function() {
+            simSpeed = speedLevels[(speedLevels.indexOf(simSpeed) + 1) % speedLevels.length];
+            this.innerText = `Speed: ${simSpeed}x`; 
+            this.blur();
+            
+            // Flush the audio queue immediately if we speed up
+            if (simSpeed !== 1 && window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+        });
+        
+        document.getElementById('cam-btn').addEventListener('click', function() {
+            cameraMode = cameraMode === 'chase' ? 'free' : 'chase';
+            if (cameraMode === 'free') { controls.enabled = true; this.innerText = "Camera: Free (Orbit)"; this.style.color = '#ffaa00'; } 
+            else { controls.enabled = false; this.innerText = "Camera: Chase"; this.style.color = ''; chaseDistance = camera.position.distanceTo(aircraft.position); camDistSmoothed = chaseDistance; camHeading = window.flightState.heading; }
+            this.blur();
+        });
+        document.getElementById('weather-btn').addEventListener('click', function() {
+            isFoggy = !isFoggy;
+            if (isFoggy) { this.innerText = "Weather: Heavy Fog"; scene.background.setHex(0x99aabb); scene.fog.color.setHex(0x99aabb); scene.fog.near = 0; scene.fog.far = 1400; } 
+            else { this.innerText = "Weather: Clear"; scene.background.setHex(0x87CEEB); scene.fog.color.setHex(0x87CEEB); scene.fog.near = 2000; scene.fog.far = 50000; }
+            this.blur();
+        });
+        document.getElementById('reset-btn').addEventListener('click', function() { resetSimulator(); this.blur(); });
+        document.getElementById('ld-reset-btn').addEventListener('click', function() { resetSimulator(); });
+        window.addEventListener('start-sim', function() { resetSimulator(); });
+
+        // ==========================================
+        // 3.5 DRAGGABLE FLIGHT CONTROLS LOGIC
+        // ==========================================
+        let isDraggingYoke = false, isDraggingThrottle = false, isDraggingPedals = false;
+        let dragStartX = 0, dragStartY = 0;
+        let initialRoll = 0, initialPitch = 0, initialThrottle = 0, initialYaw = 0;
+        let uiInputRoll = 0, uiInputPitch = 0, uiInputYaw = 0;
+
+        function addDragListeners(el, onStart, onMove, onEnd) {
+            if (!el) return;
+            el.addEventListener('mousedown', (e) => { onStart(e.clientX, e.clientY); e.preventDefault(); });
+            window.addEventListener('mousemove', (e) => { onMove(e.clientX, e.clientY); });
+            window.addEventListener('mouseup', onEnd);
+
+            el.addEventListener('touchstart', (e) => { onStart(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, {passive: false});
+            window.addEventListener('touchmove', (e) => { onMove(e.touches[0].clientX, e.touches[0].clientY); }, {passive: false});
+            window.addEventListener('touchend', onEnd);
+        }
+
+        addDragListeners(document.getElementById('yoke'),
+            (x, y) => {
+                isDraggingYoke = true; dragStartX = x; dragStartY = y;
+                initialRoll = uiInputRoll; initialPitch = uiInputPitch;
+            },
+            (x, y) => {
+                if (!isDraggingYoke) return;
+                const dx = x - dragStartX; const dy = y - dragStartY;
+                uiInputRoll = Math.max(-1, Math.min(1, initialRoll + dx / 100));
+                uiInputPitch = Math.max(-1, Math.min(1, initialPitch + dy / 100));
+
+                if (Math.abs(dx) > 15 || Math.abs(dy) > 15) {
+                    if (window.flightState.apActive) {
+                        autopilot.disengage();
+                        window.flightState.apActive = false;
+                        document.getElementById('ap-btn').classList.remove('active');
+                        window.flightState.emergencyLeveling = false;
+                    }
+                }
+            },
+            () => { isDraggingYoke = false; uiInputRoll = 0; uiInputPitch = 0; }
+        );
+
+        addDragListeners(document.getElementById('throttle-lever'),
+            (x, y) => {
+                isDraggingThrottle = true; dragStartY = y;
+                initialThrottle = window.flightState.throttle;
+            },
+            (x, y) => {
+                if (!isDraggingThrottle) return;
+                const dy = y - dragStartY;
+                window.flightState.throttle = Math.max(0, Math.min(1, initialThrottle - dy / 80));
+                
+                if (window.flightState.athrActive) {
+                    window.flightState.athrActive = false;
+                    document.getElementById('athr-btn').classList.remove('active');
+                }
+            },
+            () => { isDraggingThrottle = false; }
+        );
+
+        addDragListeners(document.getElementById('pedals-container'),
+            (x, y) => {
+                isDraggingPedals = true; dragStartX = x;
+                initialYaw = uiInputYaw;
+            },
+            (x, y) => {
+                if (!isDraggingPedals) return;
+                const dx = x - dragStartX;
+                uiInputYaw = Math.max(-1, Math.min(1, initialYaw + dx / 50));
+            },
+            () => { isDraggingPedals = false; uiInputYaw = 0; }
+        );
+
+
+        // ==========================================
+        // 4. GARMIN PERSPECTIVE+ PORTRAIT RENDERING
+        // ==========================================
+        const pfdCanvas = document.getElementById('avionics-canvas'); const pfdCtx = pfdCanvas.getContext('2d');
+        const ndCanvas = document.getElementById('nd-canvas'); const ndCtx = ndCanvas.getContext('2d');
+
+        function checkCanvasSize(cvs) {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = cvs.getBoundingClientRect();
+            const w = Math.floor(rect.width * dpr);
+            const h = Math.floor(rect.height * dpr);
+            if(cvs.width !== w || cvs.height !== h) { 
+                cvs.width = w; 
+                cvs.height = h; 
+            }
+        }
+
+        function drawDiamond(ctx, x, y, size) { 
+            ctx.beginPath(); ctx.moveTo(x, y - size); ctx.lineTo(x + size, y); 
+            ctx.lineTo(x, y + size); ctx.lineTo(x - size, y); ctx.closePath(); ctx.fill(); ctx.stroke(); 
+        }
+
+        function drawPFD() {
+            checkCanvasSize(pfdCanvas);
+            const state = window.flightState; const ctx = pfdCtx;
+            ctx.clearRect(0, 0, pfdCanvas.width, pfdCanvas.height);
+
+            const baseW = 768; const baseH = 1024;
+            const scale = Math.min(pfdCanvas.width / baseW, pfdCanvas.height / baseH);
+            ctx.save();
+            ctx.translate((pfdCanvas.width - baseW * scale) / 2, (pfdCanvas.height - baseH * scale) / 2);
+            ctx.scale(scale, scale);
+
+            ctx.beginPath(); ctx.roundRect(0, 0, baseW, baseH, 16); ctx.clip();
+            ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, baseW, baseH);
+
+            const cx = baseW / 2; const cy = 460; 
+
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(-state.roll);
+            const pitchPixels = (state.pitch * (180 / Math.PI)) * 28; 
+            ctx.translate(0, pitchPixels);
+            
+            const bgSize = 4000; 
+            ctx.fillStyle = '#1A5276'; ctx.fillRect(-bgSize/2, -bgSize, bgSize, bgSize); 
+            ctx.fillStyle = '#6E2C00'; ctx.fillRect(-bgSize/2, 0, bgSize, bgSize);       
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-bgSize/2, 0); ctx.lineTo(bgSize/2, 0); ctx.stroke(); 
+            
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 32px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for (let i = -60; i <= 60; i += 5) {
+                if (i === 0) continue; 
+                const yOffset = -i * 28; const isMajor = i % 10 === 0;
+                const lineWidth = isMajor ? 100 : 40; ctx.lineWidth = isMajor ? 5 : 2.5;
+                ctx.beginPath(); ctx.moveTo(-lineWidth / 2, yOffset); ctx.lineTo(lineWidth / 2, yOffset); ctx.stroke();
+                const tickDir = i > 0 ? 18 : -18;
+                ctx.beginPath(); ctx.moveTo(-lineWidth / 2, yOffset); ctx.lineTo(-lineWidth / 2, yOffset + tickDir); ctx.stroke(); 
+                ctx.beginPath(); ctx.moveTo(lineWidth / 2, yOffset); ctx.lineTo(lineWidth / 2, yOffset + tickDir); ctx.stroke();
+                if (isMajor) { ctx.fillText(Math.abs(i), -lineWidth / 2 - 45, yOffset); ctx.fillText(Math.abs(i), lineWidth / 2 + 45, yOffset); }
+            }
+            ctx.restore();
+
+            ctx.strokeStyle = '#FFFF00'; ctx.lineWidth = 10; ctx.lineJoin = 'round'; ctx.beginPath();
+            ctx.moveTo(cx - 160, cy); ctx.lineTo(cx - 60, cy); ctx.lineTo(cx - 60, cy + 30);
+            ctx.moveTo(cx + 160, cy); ctx.lineTo(cx + 60, cy); ctx.lineTo(cx + 60, cy + 30);
+            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx - 18, cy - 18); ctx.lineTo(cx + 18, cy - 18); ctx.lineTo(cx, cy); ctx.closePath(); ctx.fillStyle = '#FFFF00'; ctx.fill();
+
+            if (state.fdActive) {
+                const fdX = cx + (Math.max(-0.5, Math.min(0.5, state.fdRoll - state.roll)) * (180 / Math.PI) * 14); 
+                const fdY = cy - (Math.max(-0.25, Math.min(0.25, state.fdPitch - state.pitch)) * (180 / Math.PI) * 28); 
+                ctx.strokeStyle = '#FF00FF'; ctx.lineWidth = 7;
+                ctx.beginPath(); ctx.moveTo(cx - 100, fdY); ctx.lineTo(cx + 100, fdY); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(fdX, cy - 100); ctx.lineTo(fdX, cy + 100); ctx.stroke();
+            }
+
+            const tapeWidth = 120; const tapeHeight = 650; 
+            const tapeY = cy - tapeHeight / 2;
+            const leftTapeX = 0; const rightTapeX = baseW - tapeWidth;
+            
+            ctx.fillStyle = 'rgba(15, 15, 15, 0.85)'; ctx.fillRect(leftTapeX, tapeY, tapeWidth, tapeHeight); 
+            ctx.save(); ctx.beginPath(); ctx.rect(leftTapeX, tapeY, tapeWidth, tapeHeight); ctx.clip();
+            const minSpd = Math.floor(state.speed / 10) * 10 - 50; ctx.fillStyle = '#fff'; ctx.font = 'bold 32px sans-serif'; ctx.textAlign = 'right';
+            for (let s = minSpd; s <= minSpd + 100; s += 10) { if (s < 0) continue; const ty = cy - (s - state.speed) * 9; ctx.fillText(s, leftTapeX + tapeWidth - 30, ty); ctx.fillRect(leftTapeX + tapeWidth - 20, ty - 2, 20, 5); }
+            ctx.restore();
+            
+            ctx.fillStyle = 'rgba(15, 15, 15, 0.85)'; ctx.fillRect(rightTapeX, tapeY, tapeWidth, tapeHeight);
+            ctx.save(); ctx.beginPath(); ctx.rect(rightTapeX, tapeY, tapeWidth, tapeHeight); ctx.clip();
+            const minAlt = Math.floor(state.y / 20) * 20 - 200; ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+            for (let a = minAlt; a <= minAlt + 400; a += 20) { 
+                if (a < 0) continue; const ty = cy - (a - state.y) * 1.8; 
+                if (a % 100 === 0) { ctx.fillText(a, rightTapeX + 30, ty); ctx.fillRect(rightTapeX, ty - 2, 25, 5); } else { ctx.fillRect(rightTapeX, ty - 2, 12, 5); } 
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; 
+            ctx.beginPath(); ctx.moveTo(leftTapeX, cy - 35); ctx.lineTo(leftTapeX + tapeWidth - 20, cy - 35); ctx.lineTo(leftTapeX + tapeWidth, cy); ctx.lineTo(leftTapeX + tapeWidth - 20, cy + 35); ctx.lineTo(leftTapeX, cy + 35); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(rightTapeX + tapeWidth, cy - 35); ctx.lineTo(rightTapeX + 20, cy - 35); ctx.lineTo(rightTapeX, cy); ctx.lineTo(rightTapeX + 20, cy + 35); ctx.lineTo(rightTapeX + tapeWidth, cy + 35); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#0f0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 38px sans-serif';
+            ctx.fillText(Math.round(state.speed), leftTapeX + tapeWidth / 2 - 8, cy); ctx.fillText(Math.round(state.y), rightTapeX + tapeWidth / 2 + 8, cy);
+
+            const locY = cy + 350; const dotSpacing = 50;
+            ctx.fillStyle = '#fff';
+            for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.arc(cx + (i * dotSpacing), locY, 5, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(cx - (i * dotSpacing), locY, 5, 0, Math.PI*2); ctx.fill(); }
+            ctx.fillRect(cx - 2, locY - 15, 4, 30); ctx.fillStyle = '#0f0'; ctx.font = 'bold 24px sans-serif'; ctx.fillText("LOC", cx - 150, locY);
+            
+            const gsX = rightTapeX - 30; ctx.fillStyle = '#fff';
+            for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.arc(gsX, cy + (i * dotSpacing), 5, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(gsX, cy - (i * dotSpacing), 5, 0, Math.PI*2); ctx.fill(); }
+            ctx.fillRect(gsX - 15, cy - 2, 30, 4); ctx.fillStyle = '#0f0'; ctx.fillText("G/S", gsX, cy - 150);
+
+            const maxVis = dotSpacing * 2.5; 
+            ctx.fillStyle = '#0f0'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+            drawDiamond(ctx, cx + Math.max(-maxVis, Math.min(maxVis, state.locDots * dotSpacing)), locY, 12); 
+            drawDiamond(ctx, gsX, cy + Math.max(-maxVis, Math.min(maxVis, state.gsDots * dotSpacing)), 12);   
+
+            const hsiY = 840;
+            ctx.save(); ctx.translate(cx, hsiY);
+            ctx.fillStyle = 'rgba(10,10,10,0.9)'; ctx.beginPath(); ctx.arc(0, 0, 170, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.stroke();
+            
+            ctx.rotate(state.heading);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for(let i=0; i<360; i+=10) {
+                const isMajor = (i % 30 === 0); ctx.lineWidth = isMajor ? 4 : 2;
+                ctx.beginPath(); ctx.moveTo(0, -170); ctx.lineTo(0, isMajor ? -150 : -160); ctx.stroke();
+                if(isMajor) {
+                    let text = (i / 10).toString();
+                    if(i===0) text='N'; if(i===90) text='E'; if(i===180) text='S'; if(i===270) text='W';
+                    ctx.save(); ctx.translate(0, -125); ctx.rotate(-state.heading); ctx.fillText(text, 0, 0); ctx.restore();
+                }
+                ctx.rotate(-10 * Math.PI / 180);
+            }
+            ctx.restore();
+            ctx.fillStyle = '#0f0'; ctx.beginPath(); ctx.moveTo(cx-12, hsiY-175); ctx.lineTo(cx+12, hsiY-175); ctx.lineTo(cx, hsiY-155); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(cx, hsiY-24); ctx.lineTo(cx+20, hsiY+20); ctx.lineTo(cx, hsiY+5); ctx.lineTo(cx-20, hsiY+20); ctx.fill();
+
+            // FMA
+            ctx.fillStyle = '#000'; ctx.fillRect(cx - 220, 15, 440, 60);
+            ctx.strokeStyle = '#444'; ctx.lineWidth = 3; ctx.strokeRect(cx - 220, 15, 440, 60);
+            ctx.beginPath(); ctx.moveTo(cx - 73, 15); ctx.lineTo(cx - 73, 75); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(cx + 73, 15); ctx.lineTo(cx + 73, 75); ctx.stroke();
+
+            ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
+            
+            if (state.athrActive) {
+                if (state.athrMode === 'RETARD') {
+                    if (Math.floor(performance.now() / 250) % 2 === 0) { ctx.fillStyle = '#FFF'; ctx.fillText("RETARD", cx - 146, 55); }
+                } else {
+                    ctx.fillStyle = '#0f0'; ctx.fillText("A/THR", cx - 146, 55);
+                }
+            }
+
+            let isFinal = (window.flightPlan[window.activeWpIndex] && window.flightPlan[window.activeWpIndex].name === 'RWY') || state.flightPhase === 'LANDING';
+            if (state.apActive) { 
+                if (state.emergencyLeveling) {
+                    ctx.fillStyle = '#00FFFF'; ctx.fillText("AP | LVL", cx, 55); ctx.fillText("LVL", cx + 146, 55);
+                } else if (isFinal) {
+                    ctx.fillStyle = '#0f0'; ctx.fillText("AP | LOC", cx, 55); ctx.fillText("G/S", cx + 146, 55);
+                } else {
+                    ctx.fillStyle = '#0f0'; ctx.fillText("AP | LNAV", cx, 55); ctx.fillStyle = '#FF00FF'; ctx.fillText("VNAV PTH", cx + 146, 55);
+                }
+            } else if (state.fdActive) {
+                ctx.fillStyle = '#0f0'; ctx.fillText("FD ONLY", cx, 55);
+            }
+
+            let radAlt = state.y - TOUCHDOWN_Y; 
+            if (radAlt > 0 && radAlt < 2500) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.85)'; ctx.fillRect(cx - 70, cy + 160, 140, 50);
+                if (radAlt > 500) ctx.fillStyle = '#FFF'; else if (radAlt > 50) ctx.fillStyle = '#FF0'; else ctx.fillStyle = '#F00';
+                ctx.font = 'bold 28px sans-serif'; ctx.fillText("RA " + Math.round(radAlt), cx, cy + 195);
+            }
+
+            ctx.restore();
+        }
+
+        function drawND() {
+            checkCanvasSize(ndCanvas);
+            const state = window.flightState; const ctx = ndCtx;
+            ctx.clearRect(0, 0, ndCanvas.width, ndCanvas.height);
+
+            const baseW = 768; const baseH = 1024;
+            const scale = Math.min(ndCanvas.width / baseW, ndCanvas.height / baseH);
+            ctx.save();
+            ctx.translate((ndCanvas.width - baseW * scale) / 2, (ndCanvas.height - baseH * scale) / 2);
+            ctx.scale(scale, scale);
+
+            ctx.beginPath(); ctx.roundRect(0, 0, baseW, baseH, 16); ctx.clip();
+            ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, baseW, baseH);
+
+            const cx = baseW / 2; const cy = baseH / 2; 
+            const maxRange = 40000; const mapRadius = 360; const distScale = mapRadius / maxRange;
+
+            ctx.fillStyle = '#00FFFF'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'left';
+            let displayWind = Math.round(Math.abs(state.windX)); 
+            ctx.fillText(`WIND: ${displayWind} KT`, 20, 40);
+            if (displayWind > 0) {
+                ctx.fillText(state.windX > 0 ? "FROM LEFT" : "FROM RIGHT", 20, 75);
+                ctx.save(); ctx.translate(90, 110);
+                let dir = state.windX > 0 ? 1 : -1; 
+                ctx.beginPath(); ctx.moveTo(-25 * dir, 0); ctx.lineTo(25 * dir, 0); ctx.lineTo(12 * dir, -12); ctx.moveTo(25 * dir, 0); ctx.lineTo(12 * dir, 12);
+                ctx.strokeStyle = '#00FFFF'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+            }
+
+            ctx.save(); ctx.translate(cx, cy);
+            
+            ctx.strokeStyle = '#333'; ctx.lineWidth = 3;
+            for(let r = 10000; r <= 40000; r += 10000) { ctx.beginPath(); ctx.arc(0, 0, r * distScale, 0, 2 * Math.PI); ctx.stroke(); }
+
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, mapRadius, 0, 2 * Math.PI); ctx.stroke();
+
+            ctx.rotate(state.heading); 
+
+            ctx.lineWidth = 5;
+            for (let i = 1; i < window.flightPlan.length; i++) {
+                let wpA = window.flightPlan[i-1]; let wpB = window.flightPlan[i];
+                let sx1 = (wpA.x - state.x) * distScale; let sy1 = -(state.z - wpA.z) * distScale;
+                let sx2 = (wpB.x - state.x) * distScale; let sy2 = -(state.z - wpB.z) * distScale;
+                
+                ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2);
+                ctx.strokeStyle = (i === window.activeWpIndex) ? '#FF00FF' : (i > window.activeWpIndex ? '#FFFFFF' : '#555555');
+                ctx.setLineDash(i < window.activeWpIndex ? [15, 15] : []); ctx.stroke(); ctx.setLineDash([]);
+                
+                ctx.fillStyle = (i === window.activeWpIndex) ? '#FF00FF' : '#FFFFFF';
+                ctx.beginPath(); ctx.arc(sx2, sy2, 8, 0, Math.PI*2); ctx.fill();
+                
+                ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'left';
+                ctx.save(); ctx.translate(sx2 + 14, sy2 - 14); ctx.rotate(-state.heading); ctx.fillText(wpB.name, 0, 0); ctx.restore();
+            }
+
+            const rwScreenX = (0 - state.x) * distScale; const rwScreenY = -(state.z - 0) * distScale;
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(rwScreenX, rwScreenY); ctx.lineTo(rwScreenX, rwScreenY - (8000 * distScale)); ctx.stroke();
+            ctx.strokeStyle = '#0f0'; ctx.lineWidth = 3; ctx.setLineDash([15, 15]); ctx.beginPath(); ctx.moveTo(rwScreenX, rwScreenY); ctx.lineTo(rwScreenX, rwScreenY + (40000 * distScale)); ctx.stroke(); ctx.setLineDash([]);
+
+            ctx.restore(); 
+
+            ctx.fillStyle = '#FFF'; ctx.beginPath(); ctx.moveTo(cx, cy - 25); ctx.lineTo(cx + 20, cy + 20); ctx.lineTo(cx, cy + 8); ctx.lineTo(cx - 20, cy + 20); ctx.closePath(); ctx.fill();
+
+            ctx.fillStyle = '#0f0'; ctx.font = 'bold 32px sans-serif'; ctx.textAlign = 'right';
+            ctx.fillText("GS " + Math.round(state.speed), baseW - 20, 40);
+            ctx.fillText("TAS " + Math.round(state.speed + 5), baseW - 20, 80);
+            
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 5. INPUTS, PHYSICS & ILS
+        // ==========================================
+        const keys = {};
+        window.addEventListener('keydown', (e) => { keys[e.code] = true; if (["ArrowUp","ArrowDown","Space"].indexOf(e.code) > -1) e.preventDefault(); });
+        window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+        function updatePhysics(dt) {
+            const s = window.flightState;
+            const AIR_DENSITY = 1.225; const WING_AREA = 120; const MAX_THRUST = 120000; const mass = 40000;
+            let gamma_rad = Math.asin(Math.max(-1, Math.min(1, s.vs / Math.max(s.speed, 10))));
+            let aoa = s.pitch - gamma_rad;
+            let lift = 0.5 * AIR_DENSITY * (s.speed * s.speed) * WING_AREA * (0.2 + aoa * 5.0);
+            let drag = 0.5 * AIR_DENSITY * (s.speed * s.speed) * WING_AREA * (0.02 + (aoa * aoa) * 1.0);
+            s.speed += ((s.throttle * MAX_THRUST - drag) / mass) * dt;
+            s.vs += ((lift * Math.cos(s.roll) - mass * 9.81) / mass) * dt;
+            if (s.y <= TOUCHDOWN_Y && s.vs < 0) s.vs = 0;
+        }
+
+        function updateILS() {
+            const s = window.flightState; 
+            const locDistance = Math.max(1, s.z + 8000); 
+            const gsDistance = Math.max(1, Math.sqrt(s.x*s.x + (s.z + 1000)*(s.z + 1000))); 
+            
+            s.locDots = Math.max(-2.5, Math.min(2.5, (Math.atan2(-s.x, locDistance) * 180/Math.PI) / 0.5));
+            s.gsDots = Math.max(-2.5, Math.min(2.5, ((Math.atan2(s.y - TOUCHDOWN_Y, gsDistance) * 180/Math.PI) - 3.0) / 0.28)); 
+            s.ilsDistance = Math.sqrt(s.x*s.x + s.z*s.z);
+        }
+
+        function processManualInputs(dt) {
+            const s = window.flightState;
+            
+            let targetRoll = isDraggingYoke ? uiInputRoll : (keys['KeyD'] ? 1 : (keys['KeyA'] ? -1 : 0));
+            let targetPitch = isDraggingYoke ? uiInputPitch : (keys['KeyS'] ? 1 : (keys['KeyW'] ? -1 : 0));
+            let targetYaw = isDraggingPedals ? uiInputYaw : (keys['KeyQ'] ? 1 : (keys['KeyE'] ? -1 : 0));
+
+            s.yokeRoll += (targetRoll - s.yokeRoll) * 3.5 * dt;
+            s.yokePitch += (targetPitch - s.yokePitch) * 3.5 * dt;
+            s.yokeYaw += (targetYaw - s.yokeYaw) * 4.0 * dt;
+        }
+
+        function evaluateLanding(fpm, x, z) {
+            const overlay = document.getElementById('landing-overlay');
+            const title = document.getElementById('grade-title');
+            const sub = document.getElementById('grade-sub');
+            const fpmText = document.getElementById('grade-fpm');
+            const speedText = document.getElementById('grade-speed');
+            const locText = document.getElementById('grade-loc');
+            const pointText = document.getElementById('grade-point');
+            const s = window.flightState;
+
+            overlay.style.display = 'block';
+            fpmText.innerText = `${Math.round(fpm)} FPM`;
+
+            const VREF = 70;
+            const speedDelta = Math.round(s.speed - VREF);
+            speedText.innerText = `${Math.round(s.speed)} KT (VREF ${VREF}, ${speedDelta >= 0 ? '+' : ''}${speedDelta})`;
+            locText.innerText = `${Math.round(Math.abs(x))} FT ${x >= 0 ? 'RIGHT' : 'LEFT'}`;
+            pointText.innerText = `${Math.round(Math.abs(z))} FT ${z <= 0 ? 'PAST THRESHOLD' : 'BEFORE THRESHOLD'}`;
+
+            if (z > 0) {
+                title.innerText = "UNDERSHOOT"; title.style.color = "#ff4444"; fpmText.style.color = "#ff4444";
+                sub.innerText = "Touchdown occurred before the runway threshold"; return;
+            }
+            if (z < -8000) {
+                title.innerText = "OVERRUN"; title.style.color = "#ff4444"; fpmText.style.color = "#ff4444";
+                sub.innerText = "Touchdown point beyond the far runway threshold"; return;
+            }
+            if (Math.abs(x) > 60) {
+                title.innerText = "RUNWAY EXCURSION"; title.style.color = "#ff4444"; fpmText.style.color = "#ff4444";
+                sub.innerText = "Lateral deviation exceeded the runway width"; return;
+            }
+
+            if (fpm < -600) { title.innerText = "SEVERE"; title.style.color = "#ff4444"; fpmText.style.color = "#ff4444"; sub.innerText = "Sink rate exceeds structural limits (below -600 fpm)"; }
+            else if (fpm < -300) { title.innerText = "HARD"; title.style.color = "#ffaa00"; fpmText.style.color = "#ffaa00"; sub.innerText = "Sink rate above normal range (-600 to -300 fpm)"; }
+            else if (fpm < -100) { title.innerText = "GOOD"; title.style.color = "#ffcc00"; fpmText.style.color = "#ffcc00"; sub.innerText = "Sink rate within normal range (-300 to -100 fpm)"; }
+            else { title.innerText = "PERFECT"; title.style.color = "#66ddff"; fpmText.style.color = "#66ddff"; sub.innerText = "Sink rate below normal range threshold (above -100 fpm)"; }
+        }
+
+        // ==========================================
+        // 6. RENDER LOOP & CINEMATIC SETUP
+        // ==========================================
+        let lastTime = performance.now();
+        let visRoll = 0, visPitch = 0, visYaw = 0; 
+        
+        resetSimulator();
+
+        autopilot.engage();
+        window.flightState.apActive = true;
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            const dtRaw = (time - lastTime) / 1000; 
+            lastTime = time; 
+            
+            if (window.isSimPaused) {
+                drawPFD(); drawND(); renderer.render(scene, camera);
+                return;
+            }
+
+            const dt = Math.min(dtRaw, 0.05); 
+            const simDt = dt * simSpeed; 
+            const s = window.flightState; const prevPos = new THREE.Vector3(s.x, s.y, s.z);
+
+            for (let step = 0; step < simSpeed; step++) {
+                if (!isLanded) {
+                    updateILS();
+                    
+                    if (s.athrActive) {
+                        autothrust.update(s, dt);
+                    } else {
+                        if (!isDraggingThrottle) {
+                            if (keys['ArrowUp']) s.throttle = Math.min(s.throttle + 0.2 * dt, 1.0);
+                            if (keys['ArrowDown']) s.throttle = Math.max(s.throttle - 0.2 * dt, 0.0);
+                        }
+                    }
+
+                    if (autopilot.enabled) { 
+                        autopilot.update(s, dt); 
+                    } else {
+                        processManualInputs(dt);
+                        s.fdRoll = -s.x * 0.001; s.fdPitch = ((Math.max(0, s.z) * Math.tan(3.0 * Math.PI / 180) + TOUCHDOWN_Y) - s.y) * 0.002;
+                        s.roll = Math.max(-0.6, Math.min(0.6, s.roll + s.yokeRoll * 0.6 * dt - (Math.abs(s.yokeRoll) < 0.01 ? s.roll * 0.5 * dt : 0)));
+                        s.pitch = Math.max(-0.4, Math.min(0.4, s.pitch + s.yokePitch * 0.4 * dt - (Math.abs(s.yokePitch) < 0.01 ? s.pitch * 0.5 * dt : 0)));
+                        s.heading += s.yokeYaw * 0.3 * dt;
+                    }
+
+                    s.heading -= ((Math.tan(s.roll) * 9.81) / Math.max(s.speed, 10)) * dt;
+                    updatePhysics(dt);
+
+                    s.x += s.windX * dt - s.speed * Math.sin(s.heading) * dt;
+                    s.z -= s.speed * Math.cos(s.heading) * dt;
+                    s.y += s.vs * dt;
+
+                    if (audioUnlocked) {
+                        const radAlt = s.y - TOUCHDOWN_Y;
+                        if (s.lastRadAlt > 500 && radAlt <= 500) speak("Five Hundred");
+                        if (s.lastRadAlt > 200 && radAlt <= 200) speak("Minimums");
+                        if (s.lastRadAlt > 50  && radAlt <= 50)  speak("Fifty");
+                        if (s.lastRadAlt > 40  && radAlt <= 40)  speak("Forty");
+                        if (s.lastRadAlt > 30  && radAlt <= 30)  speak("Thirty");
+                        if (s.lastRadAlt > 20  && radAlt <= 20)  speak("Twenty");
+                        if (s.lastRadAlt > 10  && radAlt <= 10)  speak("Ten");
+                        if (radAlt > 50 && radAlt < 1000 && s.vs * 60 < -1200 && performance.now() - s.lastSinkRateTime > 3000) { speak("Sink Rate"); s.lastSinkRateTime = performance.now(); }
+                        s.lastRadAlt = radAlt; 
+                    }
+
+                    if (s.y <= TOUCHDOWN_Y || (s.flightPhase === 'LANDING' && s.z < -8000)) {
+                        const touchdownFPM = s.vs * 60; 
+                        s.y = TOUCHDOWN_Y; s.vs = 0; s.windX = 0; s.roll = 0; s.heading = 0;
+                        isLanded = true; s.flightPhase = 'LANDED'; autopilot.disengage();
+                        s.apActive = false; document.getElementById('ap-btn').classList.remove('active');
+                        evaluateLanding(touchdownFPM, s.x, s.z);
+                    }
+                } else {
+                    s.speed = Math.max(0, s.speed - 15 * dt); 
+                    s.x -= s.speed * Math.sin(s.heading) * dt; s.z -= s.speed * Math.cos(s.heading) * dt;
+                    s.roll += (0 - s.roll) * 5.0 * dt; s.pitch += (0 - s.pitch) * 5.0 * dt;
+                    let headingError = 0 - s.heading; while(headingError > Math.PI) headingError -= 2*Math.PI; while(headingError < -Math.PI) headingError += 2*Math.PI;
+                    s.heading += headingError * 2.0 * dt; 
+                    s.yokeRoll += (0 - s.yokeRoll) * 5 * dt; s.yokePitch += (0 - s.yokePitch) * 5 * dt; s.yokeYaw += (0 - s.yokeYaw) * 5 * dt;
+                }
+            } 
+
+            // --- UPDATE UI CONTROLS VISUALLY ---
+            const yokeEl = document.getElementById('yoke');
+            const yokeShaft = document.getElementById('yoke-shaft');
+            if (yokeEl) {
+                const rot = s.yokeRoll * 45;
+                const yOff = s.yokePitch * 25;
+                yokeEl.style.transform = `translateY(${yOff}px) rotate(${rot}deg)`;
+                if (yokeShaft) yokeShaft.style.transform = `translateY(${yOff}px)`;
+            }
+            const throttleLever = document.getElementById('throttle-lever');
+            if (throttleLever) {
+                const topPct = 10 + (1 - s.throttle) * 60;
+                throttleLever.style.top = `${topPct}%`;
+            }
+            const pedalL = document.getElementById('pedal-left');
+            const pedalR = document.getElementById('pedal-right');
+            if (pedalL && pedalR) {
+                const yOff = s.yokeYaw * 15;
+                pedalL.style.transform = `translateY(${-yOff}px)`;
+                pedalR.style.transform = `translateY(${yOff}px)`;
+            }
+            // -----------------------------------
+
+            aircraft.position.set(s.x, s.y, s.z); aircraft.rotation.set(s.pitch, s.heading, -s.roll, 'YXZ');
+            if (s.speed > 0 && propeller) propeller.rotation.z += (s.speed * dt * simSpeed * 2); 
+
+            const maxDef = 0.45;
+            const ACTUATOR_GAIN = 6.0;     
+            const RATE_LIMIT_ROLL  = 1.1;  
+            const RATE_LIMIT_PITCH = 0.9;  
+            const RATE_LIMIT_YAW   = 1.0;  
+            const DEADBAND = 0.002;        
+
+            function stepActuator(current, target, rateLimit) {
+                let delta = (target - current) * ACTUATOR_GAIN * dt;       
+                const maxStep = rateLimit * dt;
+                delta = Math.max(-maxStep, Math.min(maxStep, delta));      
+                let next = current + delta;
+                if (Math.abs(next) < DEADBAND) next = 0;                  
+                return next;
+            }
+
+            visRoll  = stepActuator(visRoll,  s.yokeRoll,  RATE_LIMIT_ROLL);
+            visPitch = stepActuator(visPitch, s.yokePitch, RATE_LIMIT_PITCH);
+            visYaw   = stepActuator(visYaw,   s.yokeYaw,   RATE_LIMIT_YAW);
+
+            function surfaceVisibility(x) {
+                const a = Math.abs(x);
+                return a === 0 ? 0 : Math.sign(x) * Math.pow(a, 0.6);
+            }
+            const dispRoll  = surfaceVisibility(visRoll);
+            const dispPitch = surfaceVisibility(visPitch);
+            const dispYaw   = surfaceVisibility(visYaw);
+
+            if (aileronL) aileronL.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0.1).normalize(), -dispRoll * maxDef);
+            if (aileronR) aileronR.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, -0.1).normalize(), dispRoll * maxDef);
+            if (elevator) elevator.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0).normalize(), dispPitch * maxDef);
+            if (rudder) rudder.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, -0.65).normalize(), -dispYaw * maxDef);
+
+            if (cameraMode === 'chase') {
+                const headingDelta = autopilot.normalizeAngle(s.heading - camHeading);
+                camHeading += headingDelta * Math.min(1, 4 * simDt);
+                camDistSmoothed += (chaseDistance - camDistSmoothed) * Math.min(1, 5 * simDt);
+
+                const cameraOffset = new THREE.Vector3(0, Math.max(5, camDistSmoothed * 0.25), camDistSmoothed).applyAxisAngle(new THREE.Vector3(0, 1, 0), camHeading);
+                camera.position.copy(aircraft.position).add(cameraOffset);
+                camera.lookAt(aircraft.position.clone().add(new THREE.Vector3(0, 0, -20).applyAxisAngle(new THREE.Vector3(0, 1, 0), camHeading)));
+            } else {
+                camera.position.add(new THREE.Vector3(s.x, s.y, s.z).sub(prevPos));
+                controls.target.copy(new THREE.Vector3(s.x, s.y, s.z)); controls.update(); 
+            }
+
+            for (let i = 0; i < 4; i++) {
+                if(s.z <= 0) break;
+                let ang = Math.atan2(s.y - TOUCHDOWN_Y, s.z) * (180 / Math.PI);
+                let r = ang < 2.5 ? 4 : (ang < 2.8 ? 3 : (ang < 3.2 ? 2 : (ang < 3.5 ? 1 : 0)));
+                papiLights[i].color.setHex(i < r ? 0xff0000 : 0xffffff);
+            }
+
+            drawPFD(); drawND(); renderer.render(scene, camera);
+        }        
+        animate(performance.now());
+    </script>
+</body>
+</html>
